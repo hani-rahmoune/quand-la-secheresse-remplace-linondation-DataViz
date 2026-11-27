@@ -1,0 +1,13 @@
+[
+  {
+    "file": "catnat.csv",
+    "url": "https://static.data.gouv.fr/resources/arretes-de-catastrophe-naturelle-par-commune/20260720-124514/catnat.csv",
+    "dataset_page": "https://www.data.gouv.fr/datasets/arretes-de-catastrophe-naturelle-par-commune",
+    "publisher": "TACCT (data.gouv.fr), source base GASPAR",
+    "license": "Licence Ouverte v2 (lov2)",
+    "bytes": 52632829,
+    "sha256": "9fb325a8a5a8cb05cdae8b5b0c54133b201a97a2455634a871775e1904ccf3a2",
+    "downloaded_at": "2026-11-20T14:36:43+00:00",
+    "note": "téléchargé avec curl (le script fetch.py avait échoué sur une connexion interrompue)"
+  }
+]

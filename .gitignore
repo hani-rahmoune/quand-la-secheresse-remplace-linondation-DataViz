@@ -1,0 +1,19 @@
+# rapport : rendu séparément
+rendu/
+
+# données : trop lourdes pour git, régénérées par les scripts
+# (on garde seulement la provenance du jeu utilisé)
+data/raw/*
+!data/raw/catnat-gaspar/
+data/raw/catnat-gaspar/*
+!data/raw/catnat-gaspar/_provenance.json
+data/interim/
+data/tableau/
+
+# python / système
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+Thumbs.db
+desktop.ini
+.DS_Store
