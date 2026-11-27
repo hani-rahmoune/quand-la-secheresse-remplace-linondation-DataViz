@@ -1,12 +1,12 @@
 #!/usr/bin/env python
-"""Profile a dataset against the assignment's richness requirement.
+"""Vérifie qu'un jeu de données répond aux critères du sujet.
 
-The brief demands categorical + numeric + temporal + spatial variables and
-"enough data points". This prints a per-column profile and a verdict you can
-show to Y. Prie before committing to a dataset.
+Le sujet demande des variables catégoriques, numériques, temporelles et
+spatiales, et suffisamment de lignes. Le script affiche le type de chaque
+colonne puis un verdict critère par critère.
 
-Usage:
-    python -I scripts/profile_dataset.py <file.csv|file.xlsx> [--rows 200000] [--sep ';']
+Usage :
+    python -I scripts/profile_dataset.py <fichier.csv|fichier.xlsx> [--rows 200000] [--sep ';']
 """
 import argparse
 import re
@@ -15,12 +15,18 @@ from pathlib import Path
 
 import pandas as pd
 
-if hasattr(sys.stdout, "reconfigure"):      # Windows console defaults to cp1252
+def nb(n):
+    """Nombre avec espace comme séparateur de milliers (244 019)."""
+    return f"{n:,}".replace(",", " ")
+
+
+# la console Windows est en cp1252 par défaut
+if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-MIN_ROWS = 1000          # below this, "enough data points" is a hard sell
-MAX_CAT_CARD = 60        # more distinct values than this = not a usable category
-MAX_NULL = 0.80          # emptier than this and the column cannot carry a viz
+MIN_LIGNES = 1000     # nombre de lignes minimum
+MAX_MODALITES = 60    # au-delà, trop de valeurs pour une variable catégorique
+MAX_VIDE = 0.80       # colonne ignorée si elle est plus vide que ça
 
 SPATIAL_RE = re.compile(
     r"lat|lon|lng|geo|coord|x_wgs|y_wgs|insee|commune|departement|département|"
@@ -32,48 +38,50 @@ DATE_RE = re.compile(
     r"période|timestamp|dt_|_dt|saison|season",
     re.I)
 ID_RE = re.compile(r"^(id|num|no|code)([_-]|$)|_id$|identifiant|uuid|siret|siren", re.I)
+COORD_RE = re.compile(r"lat|lon|lng|coord|_wgs|^x$|^y$", re.I)
+
+TYPES = ("catégorique", "numérique", "temporel", "spatial")
 
 
 def load(path, sep=None, rows=None):
-    """Read CSV/Excel, coping with French separators and legacy encodings."""
+    """Lit un CSV ou un Excel, en testant plusieurs encodages."""
     if path.suffix.lower() in (".xlsx", ".xls", ".xlsm"):
         return pd.read_excel(path, nrows=rows), "excel"
-    last = None
+    erreur = None
     for enc in ("utf-8-sig", "utf-8", "latin-1"):
         try:
             if sep is None:
-                # sniff the separator (data.gouv.fr files are often ';')
+                # séparateur détecté automatiquement
                 df = pd.read_csv(path, sep=None, engine="python", encoding=enc,
                                  nrows=rows, on_bad_lines="warn")
             else:
-                # explicit separator: use the fast C engine for big files
                 df = pd.read_csv(path, sep=sep, encoding=enc, nrows=rows,
                                  on_bad_lines="warn", low_memory=False)
             return df, f"csv/{enc}"
         except Exception as e:
-            last = e
-    raise SystemExit(f"could not read {path}: {last}")
+            erreur = e
+    raise SystemExit(f"lecture impossible de {path} : {erreur}")
 
 
-def try_dates(s):
-    """Fraction of non-null values that parse as a date."""
+def part_de_dates(s):
+    """Part des valeurs non vides reconnues comme des dates."""
     sample = s.dropna().astype(str).head(400)
     if sample.empty:
         return 0.0
-    # decimal numbers written the French way ("48,866386") are not dates
+    # nombres décimaux (48,866386) : pas des dates
     if sample.str.fullmatch(r"-?\d+[.,]\d+").mean() > 0.9:
         return 0.0
-    # "48.04897, -1.61757" coordinate pairs are not dates
+    # paires de coordonnées (48.04, -1.61) : pas des dates
     if sample.str.fullmatch(r"\s*-?\d+\.\d+\s*,\s*-?\d+\.\d+\s*").mean() > 0.9:
         return 0.0
-    # pure 4-digit years count as temporal
+    # années sur 4 chiffres
     if sample.str.fullmatch(r"(19|20)\d{2}(\.0)?").mean() > 0.9:
         return 1.0
     parsed = pd.to_datetime(sample, errors="coerce", format="mixed", dayfirst=True)
     return float(parsed.notna().mean())
 
 
-def looks_like_coord(s):
+def ressemble_coordonnee(s):
     num = pd.to_numeric(s.dropna().head(500), errors="coerce").dropna()
     if len(num) < 10:
         return False
@@ -81,82 +89,81 @@ def looks_like_coord(s):
 
 
 def classify(name, s):
-    kinds = []
-    nun = s.nunique(dropna=True)
-    is_num = pd.api.types.is_numeric_dtype(s)
+    types = []
+    nb_valeurs = s.nunique(dropna=True)
+    est_num = pd.api.types.is_numeric_dtype(s)
 
     if pd.api.types.is_datetime64_any_dtype(s) or (
-            not is_num and try_dates(s) > 0.8) or (
-            DATE_RE.search(name) and try_dates(s) > 0.6):
-        kinds.append("temporal")
+            not est_num and part_de_dates(s) > 0.8) or (
+            DATE_RE.search(name) and part_de_dates(s) > 0.6):
+        types.append("temporel")
 
-    if SPATIAL_RE.search(name) or (is_num and re.search(r"lat|lon|^x$|^y$", name, re.I)
-                                   and looks_like_coord(s)):
-        kinds.append("spatial")
+    if SPATIAL_RE.search(name) or (est_num and re.search(r"lat|lon|^x$|^y$", name, re.I)
+                                   and ressemble_coordonnee(s)):
+        types.append("spatial")
 
-    # a coordinate is spatial, not a "numeric measure": counting it as one
-    # would let a dataset pass the numeric requirement with no real measure
-    is_coord = re.search(r"lat|lon|lng|coord|_wgs|^x$|^y$", name, re.I)
-    if (is_num and not ID_RE.match(name) and nun > 15
-            and "temporal" not in kinds and not is_coord):
-        kinds.append("numeric")
+    # une coordonnée compte comme spatiale, pas comme mesure numérique
+    if (est_num and not ID_RE.match(name) and nb_valeurs > 15
+            and "temporel" not in types and not COORD_RE.search(name)):
+        types.append("numérique")
 
-    if 1 < nun <= MAX_CAT_CARD and not ID_RE.match(name) and "numeric" not in kinds:
-        kinds.append("categorical")
+    if 1 < nb_valeurs <= MAX_MODALITES and not ID_RE.match(name) and "numérique" not in types:
+        types.append("catégorique")
 
-    return kinds or ["other"]
+    return types or ["autre"]
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("path")
-    ap.add_argument("--rows", type=int, default=None, help="read only N rows (big files)")
-    ap.add_argument("--sep", default=None, help="force separator, e.g. ';'")
+    ap.add_argument("--rows", type=int, default=None, help="ne lire que N lignes (gros fichiers)")
+    ap.add_argument("--sep", default=None, help="forcer le séparateur, par exemple ';'")
     a = ap.parse_args()
 
     path = Path(a.path)
     if not path.exists():
-        sys.exit(f"no such file: {path}")
-    df, how = load(path, sep=a.sep, rows=a.rows)
+        sys.exit(f"fichier introuvable : {path}")
+    df, lecture = load(path, sep=a.sep, rows=a.rows)
     df.columns = [str(c).lstrip("﻿").strip() for c in df.columns]
 
-    print(f"\nFILE   {path.name}  ({path.stat().st_size/1e6:.1f} MB, read as {how})")
-    print(f"SHAPE  {len(df):,} rows x {len(df.columns)} columns"
-          + ("  [TRUNCATED SAMPLE]" if a.rows else ""))
+    print(f"\nFICHIER  {path.name}  ({path.stat().st_size/1e6:.1f} Mo, lu en {lecture})")
+    print(f"TAILLE   {nb(len(df))} lignes x {len(df.columns)} colonnes"
+          + ("  [ÉCHANTILLON]" if a.rows else ""))
 
-    found = {"categorical": [], "numeric": [], "temporal": [], "spatial": [], "other": []}
-    unusable = {k: [] for k in found}   # right kind, but too empty to plot
-    print(f"\n{'column':<28} {'kind':<22} {'uniq':>7} {'null%':>6}  example")
+    trouve = {t: [] for t in TYPES + ("autre",)}
+    trop_vide = {t: [] for t in trouve}
+    print(f"\n{'colonne':<28} {'type':<24} {'valeurs':>7} {'vide':>6}  exemple")
     print("-" * 100)
     for c in df.columns:
         s = df[c]
-        kinds = classify(str(c), s)
-        nullfrac = s.isna().mean()
-        for k in kinds:
-            (found if nullfrac <= MAX_NULL else unusable)[k].append(str(c))
+        types = classify(str(c), s)
+        vide = s.isna().mean()
+        for t in types:
+            (trouve if vide <= MAX_VIDE else trop_vide)[t].append(str(c))
         ex = s.dropna().astype(str).head(1)
         ex = ex.iloc[0][:26] if len(ex) else ""
-        print(f"{str(c)[:27]:<28} {'+'.join(kinds):<22} {s.nunique(dropna=True):>7} "
-              f"{s.isna().mean()*100:>5.1f}%  {ex}")
+        print(f"{str(c)[:27]:<28} {'+'.join(types):<24} {s.nunique(dropna=True):>7} "
+              f"{vide*100:>5.1f}%  {ex}")
 
     print("\n" + "=" * 60)
-    print("VERDICT vs assignment requirements")
+    print("VERDICT (critères du sujet)")
     print("=" * 60)
     ok = True
-    for k in ("categorical", "numeric", "temporal", "spatial"):
-        hit = found[k]
-        flag = "PASS" if hit else "FAIL"
-        ok &= bool(hit)
-        print(f"  {k:<12} {flag:<5} {len(hit):>3} col(s)  {', '.join(hit[:5])}"
-              + (" ..." if len(hit) > 5 else ""))
-        if unusable[k]:
-            print(f"  {'':<12} {'':<5}     (ignored, >{MAX_NULL:.0%} empty: "
-                  f"{', '.join(unusable[k][:4])})")
-    nrows = len(df)
-    rflag = "PASS" if nrows >= MIN_ROWS else "WEAK"
-    ok &= nrows >= MIN_ROWS
-    print(f"  {'volume':<12} {rflag:<5} {nrows:,} rows (threshold {MIN_ROWS:,})")
-    print(f"\n  => {'SUITABLE - worth proposing to Y. Prie' if ok else 'NOT SUFFICIENT on its own: fix the FAIL/WEAK lines above (join another source, or pick a different dataset)'}\n")
+    for t in TYPES:
+        cols = trouve[t]
+        ok &= bool(cols)
+        print(f"  {t:<12} {'OK' if cols else 'ÉCHEC':<6} {len(cols):>3} col.  {', '.join(cols[:5])}"
+              + (" ..." if len(cols) > 5 else ""))
+        if trop_vide[t]:
+            print(f"  {'':<12} {'':<6}      (ignorées, plus de {MAX_VIDE:.0%} vides : "
+                  f"{', '.join(trop_vide[t][:4])})")
+    n = len(df)
+    ok &= n >= MIN_LIGNES
+    print(f"  {'volume':<12} {'OK' if n >= MIN_LIGNES else 'FAIBLE':<6} {nb(n)} lignes (minimum {nb(MIN_LIGNES)})")
+    if ok:
+        print("\n  => le jeu de données convient\n")
+    else:
+        print("\n  => insuffisant en l'état, voir les lignes ÉCHEC ou FAIBLE ci-dessus\n")
 
 
 if __name__ == "__main__":

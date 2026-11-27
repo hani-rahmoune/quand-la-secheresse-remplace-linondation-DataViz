@@ -1,18 +1,14 @@
 #!/usr/bin/env python
-"""Turn the raw GASPAR catnat export into Tableau-ready CSVs.
+"""Prépare les arrêtés de catastrophe naturelle (base GASPAR) pour Tableau.
 
-Output is a two-table model, which is what Tableau wants:
+Produit deux tables reliées par code_insee :
+  data/tableau/catnat_arretes.csv   une ligne par arrêté et par commune
+  data/tableau/communes.csv         une ligne par commune (population, coordonnées)
 
-  data/tableau/catnat_arretes.csv   fact table   - one row per (commune, event)
-  data/tableau/communes.csv         dimension    - one row per commune
+La population est gardée dans une table à part pour ne pas être comptée
+une fois par arrêté quand on fait une somme dans Tableau.
 
-Why two files and not one flat one: population and coordinates belong to the
-commune, not to the decree. Flattened into every row, any SUM(population) in
-Tableau counts a commune once per decree it ever received - Bordeaux would
-appear to hold millions of people. Related on `code_insee`, Tableau aggregates
-each side correctly and per-capita measures come out right.
-
-Usage:  python -I scripts/build_catnat_tableau.py
+Usage : python -I scripts/build_catnat_tableau.py
 """
 import csv
 import sys
@@ -20,6 +16,11 @@ from pathlib import Path
 
 import pandas as pd
 import requests
+
+def nb(n):
+    """Nombre avec espace comme séparateur de milliers (244 019)."""
+    return f"{n:,}".replace(",", " ")
+
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -29,12 +30,12 @@ RAW = ROOT / "data" / "raw" / "catnat-gaspar" / "catnat.csv"
 INTERIM = ROOT / "data" / "interim"
 OUT = ROOT / "data" / "tableau"
 
-# the raw export ships with no header row
+# le fichier brut n'a pas d'en-tête, noms vérifiés avec le schéma publié sur data.gouv.fr
 COLS = ["id", "insee", "commune", "siren_epci", "epci", "dep_code", "dep_nom",
         "reg_code", "territoire", "petr", "pnr_code", "pnr_nom", "risque",
         "date_debut", "date_fin", "date_arrete"]
 
-# INSEE region codes -> names (the export carries only the code)
+# codes région INSEE
 REGIONS = {
     "01": "Guadeloupe", "02": "Martinique", "03": "Guyane", "04": "La Réunion",
     "06": "Mayotte", "11": "Île-de-France", "24": "Centre-Val de Loire",
@@ -57,14 +58,14 @@ def load_raw():
 
 
 def load_communes():
-    """Commune centroid + population, cached locally after the first call."""
+    """Centroïde et population des communes, mis en cache après le premier appel."""
     cache = INTERIM / "communes_api.csv"
     if cache.exists():
         return pd.read_csv(cache, dtype={"code_insee": str, "code_dep": str})
     r = requests.get(GEO_API, timeout=180,
                      params={"fields": "nom,code,codeDepartement,codeRegion,centre,population",
                              "format": "json"},
-                     headers={"User-Agent": "dataviz-coursework/1.0"})
+                     headers={"User-Agent": "projet-dataviz/1.0"})
     r.raise_for_status()
     g = pd.DataFrame([{
         "code_insee": c["code"],
@@ -81,24 +82,23 @@ def load_communes():
 
 def main():
     if not RAW.exists():
-        sys.exit(f"missing {RAW} - run scripts/fetch.py first")
+        sys.exit(f"fichier manquant : {RAW} (lancer d'abord scripts/fetch.py)")
     OUT.mkdir(parents=True, exist_ok=True)
 
     df = load_raw()
-    n0 = len(df)
-    print(f"read {n0:,} raw rows")
+    print(f"{nb(len(df))} lignes brutes lues")
 
-    # --- data quality, reported rather than silently swallowed ---
-    dup_key = ["insee", "risque", "date_debut", "date_fin"]
-    dups = int(df.duplicated(dup_key).sum())
-    df = df.drop_duplicates(dup_key)
-    print(f"  dropped {dups:,} duplicate (commune, risk, start, end) rows")
+    # doublons exacts
+    cle = ["insee", "risque", "date_debut", "date_fin"]
+    nb_doublons = int(df.duplicated(cle).sum())
+    df = df.drop_duplicates(cle)
+    print(f"  {nb(nb_doublons)} doublons retirés")
 
-    bad_dates = int(df.date_debut.isna().sum())
-    neg = int((df.date_fin < df.date_debut).sum())
-    print(f"  unparseable start dates: {bad_dates:,} | end before start: {neg:,}")
+    dates_illisibles = int(df.date_debut.isna().sum())
+    fin_avant_debut = int((df.date_fin < df.date_debut).sum())
+    print(f"  dates illisibles : {nb(dates_illisibles)}, fin avant début : {nb(fin_avant_debut)}")
 
-    # --- derived fields ---
+    # colonnes calculées
     df["annee"] = df.date_debut.dt.year
     df["mois"] = df.date_debut.dt.month
     df["decennie"] = (df.annee // 10 * 10)
@@ -106,7 +106,7 @@ def main():
     df["delai_arrete_jours"] = (df.date_arrete - df.date_debut).dt.days
     df.loc[df.duree_jours < 0, "duree_jours"] = pd.NA
     df.loc[df.delai_arrete_jours < 0, "delai_arrete_jours"] = pd.NA
-    # GASPAR writes overseas region codes unpadded ("1" for Guadeloupe, not "01")
+    # les codes région de l'outre-mer sont écrits sans le zéro ("1" au lieu de "01")
     df["region"] = df.reg_code.str.zfill(2).map(REGIONS).fillna("Inconnue")
     df["outre_mer"] = df.dep_code.str.startswith(("97", "98")).map({True: "Outre-mer",
                                                                     False: "Métropole"})
@@ -119,7 +119,7 @@ def main():
         "date_debut", "date_fin", "date_arrete", "annee", "mois", "decennie",
         "duree_jours", "delai_arrete_jours"]]
 
-    # --- dimension table: only communes that appear, plus geo + population ---
+    # table des communes présentes dans les arrêtés
     g = load_communes()
     dim = (g[g.code_insee.isin(set(fact.code_insee))]
            [["code_insee", "commune", "code_dep", "population", "latitude", "longitude"]]
@@ -127,24 +127,23 @@ def main():
     counts = fact.groupby("code_insee").size().rename("nb_arretes")
     dim = dim.merge(counts, on="code_insee", how="left")
     dim["nb_arretes"] = dim.nb_arretes.fillna(0).astype(int)
-    # the 6 "villages détruits" of Verdun have 0 inhabitants: no rate, not infinity
-    rate = dim.nb_arretes / dim.population.where(dim.population > 0) * 1000
-    dim["arretes_par_1000_hab"] = rate.round(2)
+    # quelques communes ont 0 habitant (villages détruits de Verdun) : pas de taux
+    taux = dim.nb_arretes / dim.population.where(dim.population > 0) * 1000
+    dim["arretes_par_1000_hab"] = taux.round(2)
 
-    matched = fact.code_insee.isin(set(dim.code_insee)).mean()
-    print(f"  spatial join: {matched*100:.1f}% of decree rows match a commune centroid")
+    rattache = fact.code_insee.isin(set(dim.code_insee)).mean()
+    print(f"  jointure spatiale : {rattache*100:.1f} % des lignes rattachées à une commune")
 
     f_out, d_out = OUT / "catnat_arretes.csv", OUT / "communes.csv"
-    # utf-8-sig: Tableau on Windows needs the BOM to read accents correctly
+    # utf-8-sig pour que Tableau lise bien les accents sous Windows
     fact.to_csv(f_out, index=False, encoding="utf-8-sig", date_format="%Y-%m-%d")
     dim.to_csv(d_out, index=False, encoding="utf-8-sig")
 
-    print(f"\nwrote {f_out.relative_to(ROOT)}  {len(fact):,} rows x {len(fact.columns)} cols "
-          f"({f_out.stat().st_size/1e6:.1f} MB)")
-    print(f"wrote {d_out.relative_to(ROOT)}  {len(dim):,} rows x {len(dim.columns)} cols "
-          f"({d_out.stat().st_size/1e6:.1f} MB)")
-    print("\nIn Tableau: connect to catnat_arretes.csv, add communes.csv, "
-          "relate them on code_insee (relationship, not join).")
+    print(f"\n{f_out.relative_to(ROOT)} : {nb(len(fact))} lignes, {len(fact.columns)} colonnes "
+          f"({f_out.stat().st_size/1e6:.1f} Mo)")
+    print(f"{d_out.relative_to(ROOT)} : {nb(len(dim))} lignes, {len(dim.columns)} colonnes "
+          f"({d_out.stat().st_size/1e6:.1f} Mo)")
+    print("\nDans Tableau : relier les deux fichiers sur code_insee (relation, pas jointure).")
 
 
 if __name__ == "__main__":

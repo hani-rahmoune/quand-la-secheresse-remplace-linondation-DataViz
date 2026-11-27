@@ -1,8 +1,7 @@
 #!/usr/bin/env python
 """Fiche de validation du jeu de données, à faire relire par Y. Prié.
 
-Tout est recalculé à partir des fichiers réels : aucun chiffre n'est codé en
-dur, donc la fiche est une preuve, pas une déclaration.
+Tous les chiffres sont recalculés à partir des fichiers.
 
 Usage :
     python -I scripts/valider_jeu_de_donnees.py
@@ -35,7 +34,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", help="écrire aussi la fiche dans ce fichier")
     ap.add_argument("--court", action="store_true",
-                    help="version minimale, à screenshoter")
+                    help="version courte, pour une capture d'écran")
     a = ap.parse_args()
 
     if not FACT.exists():
@@ -49,7 +48,7 @@ def main():
     o = io.StringIO()
     p = lambda *s: print(*s, file=o)
 
-    if a.court:                      # version screenshot : ~12 lignes
+    if a.court:  # version courte pour une capture d'écran
         risks = f.risque.value_counts()
         per = f.groupby(["decennie", "risque"]).size().unstack(fill_value=0)
         yrs = {1980: 8, 2020: 5.5}
@@ -79,7 +78,7 @@ def main():
         return
 
     p(rule())
-    p("FICHE DE VALIDATION DU JEU DE DONNÉES · Data visualisation project")
+    p("FICHE DE VALIDATION DU JEU DE DONNÉES · Projet de data visualisation")
     p(f"Binôme : {BINOME}")
     p(rule())
 
@@ -88,7 +87,7 @@ def main():
     p("   Producteur     : base GASPAR de l'État (arrêtés publiés au Journal Officiel)")
     p(f"   URL            : {SOURCE_URL}")
     p("   Licence        : Licence Ouverte v2")
-    p("   Schéma         : le CSV brut n'a pas d'en-tête ; les 16 noms de colonnes")
+    p("   Schéma         : le CSV brut n'a pas d'en-tête, les 16 noms de colonnes")
     p("                    ont été vérifiés contre le schéma officiel publié dans")
     p("                    la description de la ressource (cf. notes/jeu-de-donnees.md)")
     p(f"   Source spatiale complémentaire : {GEO_URL}")
@@ -121,8 +120,7 @@ def main():
         p(f"        {c:<20} {lib:<32} min {f[c].min():.0f} / méd {f[c].median():.0f} / max {f[c].max():.0f}")
     p(f"        {'population':<20} {'habitants de la commune':<32} "
       f"min {d.population.min():.0f} / méd {d.population.median():.0f} / max {d.population.max():.0f}")
-    # le taux est instable sur les micro-communes : on annonce la médiane et
-    # le maximum au-delà de 2000 habitants, pas l'extrême d'un hameau de 2 âmes
+    # maximum calculé sur les communes de 2000 habitants et plus
     big = d[d.population >= 2000]
     p(f"        {'arretes_par_1000_hab':<20} {'arrêtés / 1000 habitants':<32} "
       f"méd {d.arretes_par_1000_hab.median():.1f} / max {big.arretes_par_1000_hab.max():.1f} "

@@ -1,5 +1,5 @@
 ==========================================================================
-FICHE DE VALIDATION DU JEU DE DONNÉES · Data visualisation project
+FICHE DE VALIDATION DU JEU DE DONNÉES · Projet de data visualisation
 Binôme : RAHMOUNE Hani / BELGACEM Ala
 ==========================================================================
 
@@ -8,7 +8,7 @@ Binôme : RAHMOUNE Hani / BELGACEM Ala
    Producteur     : base GASPAR de l'État (arrêtés publiés au Journal Officiel)
    URL            : https://www.data.gouv.fr/datasets/arretes-de-catastrophe-naturelle-par-commune
    Licence        : Licence Ouverte v2
-   Schéma         : le CSV brut n'a pas d'en-tête ; les 16 noms de colonnes
+   Schéma         : le CSV brut n'a pas d'en-tête, les 16 noms de colonnes
                     ont été vérifiés contre le schéma officiel publié dans
                     la description de la ressource (cf. notes/jeu-de-donnees.md)
    Source spatiale complémentaire : https://geo.api.gouv.fr/communes

@@ -1,13 +1,13 @@
-# Jeu de données retenu — Arrêtés de catastrophe naturelle par commune
+# Jeu de données retenu : Arrêtés de catastrophe naturelle par commune
 
 ## Provenance
 - **Source primaire** : base **GASPAR** (Gestion ASsistée des Procédures
   Administratives relatives aux Risques), qui centralise les arrêtés
   interministériels de reconnaissance de l'état de catastrophe naturelle
   publiés au Journal Officiel.
-- **Publication** : data.gouv.fr — « Arrêtés de catastrophe naturelle par commune »
+- **Publication** : data.gouv.fr, « Arrêtés de catastrophe naturelle par commune »
   https://www.data.gouv.fr/datasets/arretes-de-catastrophe-naturelle-par-commune
-- **Licence** : Licence Ouverte v2 (lov2) — mise à jour du 20/07/2026
+- **Licence** : Licence Ouverte v2 (lov2), mise à jour du 20/07/2026
 - **Complément spatial** : API officielle Découpage administratif
   https://geo.api.gouv.fr/communes (centroïde + population par commune)
 - URLs exactes, dates et sha256 : `data/raw/catnat-gaspar/_provenance.json`
@@ -16,10 +16,10 @@
 Une ligne = un arrêté reconnaissant une commune comme sinistrée pour un
 risque donné. C'est ce qui déclenche l'indemnisation assurantielle. Donc la
 donnée mesure **la reconnaissance officielle** d'une catastrophe, pas la
-catastrophe elle-même — nuance à assumer dans la narration.
+catastrophe elle-même. Nuance à assumer dans la narration.
 
 - 244 019 lignes après dédoublonnage (260 601 brutes)
-- 34 598 communes — soit presque toutes les communes de France
+- 34 598 communes, soit presque toutes les communes de France
 - 101 départements, 18 régions, 1 256 EPCI
 - période 1982 → 2025 (43 ans)
 
@@ -40,9 +40,9 @@ reconnu en France, et où ?**
 
 Pistes déjà vérifiées sur les données (arrêtés par an, décennies comparables) :
 - années 1980 : **9,7** arrêtés inondation pour 1 arrêté sécheresse
-- années 2020 : **0,9** — la sécheresse est passée devant
+- années 2020 : **0,9**, la sécheresse est passée devant
 - délai médian entre le début de l'événement et l'arrêté : 4 jours (1990s)
-  → 276 jours (2020s) tous risques confondus — **mais c'est un effet de
+  → 276 jours (2020s) tous risques confondus, **mais c'est un effet de
   composition (paradoxe de Simpson), vérifié** :
 
   | délai médian (jours) | Inondations | Sécheresse |
@@ -53,7 +53,7 @@ Pistes déjà vérifiées sur les données (arrêtés par an, décennies compara
   | 2010s | 51 | 444 |
   | 2020s | 35 | 385 |
 
-  Les inondations restent stables (1-2 mois) ; les arrêtés sécheresse sont
+  Les inondations restent stables (1-2 mois). Les arrêtés sécheresse sont
   devenus **plus rapides** (3,5 ans → 1 an). La moyenne globale monte
   uniquement parce que les arrêtés sécheresse, lents par nature (il faut
   attendre la fin de l'épisode pour l'évaluer), sont devenus majoritaires.
@@ -62,7 +62,7 @@ Pistes déjà vérifiées sur les données (arrêtés par an, décennies compara
 ## Limites à annoncer
 - Les décennies 1980 (1982-89) et 2020 (2020-mi-2025) sont incomplètes :
   normaliser par an avant toute comparaison.
-- 16 582 lignes en doublon exact (commune, risque, dates) retirées ; la page
+- 16 582 lignes en doublon exact (commune, risque, dates) retirées. La page
   de discussion data.gouv.fr signale aussi des dates décalées d'un jour.
 - **Le jeu est dominé par quelques mégaévénements.** Vérifié : la date du
   25/12/1999 (tempêtes Lothar et Martin) produit à elle seule 26 716 arrêtés
@@ -108,5 +108,5 @@ désigne le **code**, chez nous il désigne le **nom** (le code est dans
 nous le libellé.
 
 Note : la documentation officielle signale elle-même un défaut d'encodage
-lié au champ `libelle_petr` quand il contient une virgule — c'est la raison
+lié au champ `libelle_petr` quand il contient une virgule. C'est la raison
 pour laquelle la lecture du CSV se fait avec `quoting=QUOTE_NONE`.

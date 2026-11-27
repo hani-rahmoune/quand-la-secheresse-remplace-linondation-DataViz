@@ -1,12 +1,4 @@
-# Already installed system-wide (Python 3.12.10) - listed for reproducibility.
+# Python 3.12
 pandas==2.2.2
-numpy==1.26.4
-pyarrow==15.0.2
-openpyxl==3.1.5
 requests==2.31.0
-matplotlib==3.9.0
-
-# Optional, NOT installed. Only needed if we handle real geometry
-# (shapefiles / GeoJSON polygons) rather than lat-lon columns or place names:
-# geopandas
-# shapely
+openpyxl==3.1.5   # seulement pour lire des fichiers Excel avec profile_dataset.py

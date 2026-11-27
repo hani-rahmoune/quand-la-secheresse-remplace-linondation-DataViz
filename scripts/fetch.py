@@ -1,15 +1,10 @@
 #!/usr/bin/env python
-"""Download dataset files into their own isolated folder: data/raw/<name>/.
+"""Télécharge des fichiers dans un dossier dédié : data/raw/<nom>/.
 
-Each dataset gets a dedicated directory. Nothing is ever downloaded next to the
-scripts, and provenance (URL, timestamp, size, sha256) is recorded so the
-dataset can be cited and re-fetched later.
+La provenance (URL, date, taille, sha256) est enregistrée dans _provenance.json.
 
-Usage:
-    python -I scripts/fetch.py <name> <url> [<url> ...] [--unzip] [--force]
-
-Example:
-    python -I scripts/fetch.py accidents-2023 https://www.data.gouv.fr/.../caract-2023.csv
+Usage :
+    python -I scripts/fetch.py <nom> <url> [<url> ...] [--unzip] [--force]
 """
 import argparse
 import hashlib
@@ -23,13 +18,17 @@ from urllib.parse import unquote, urlparse
 
 import requests
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 CHUNK = 1 << 16
-UA = "dataviz-student-project/1.0 (+coursework)"
+UA = "projet-dataviz/1.0"
 
 
 def safe_name(url, resp):
+    """Nom de fichier tiré de l'en-tête HTTP ou de l'URL, nettoyé."""
     cd = resp.headers.get("content-disposition", "")
     if "filename=" in cd:
         raw = cd.split("filename=")[-1].split(";")[0]
@@ -37,13 +36,13 @@ def safe_name(url, resp):
         raw = os.path.basename(unquote(urlparse(url).path))
     raw = os.path.basename(raw.strip().strip('"\''))
     keep = "".join(c for c in raw if c.isalnum() or c in "-._")
-    return keep.lstrip(".") or "download.bin"
+    return keep.lstrip(".") or "fichier.bin"
 
 
 def human(n):
-    for unit in ("B", "KB", "MB", "GB"):
-        if n < 1024 or unit == "GB":
-            return f"{n:.1f} {unit}" if unit != "B" else f"{n} B"
+    for unit in ("o", "Ko", "Mo", "Go"):
+        if n < 1024 or unit == "Go":
+            return f"{n:.1f} {unit}" if unit != "o" else f"{n} o"
         n /= 1024
 
 
@@ -54,7 +53,7 @@ def download(url, dest_dir, force=False):
         name = safe_name(url, r)
         path = dest_dir / name
         if path.exists() and not force:
-            print(f"  = {name} already present ({human(path.stat().st_size)}), skipping")
+            print(f"  = {name} déjà présent ({human(path.stat().st_size)}), ignoré")
             return path, None
         h = hashlib.sha256()
         size = 0
@@ -77,7 +76,7 @@ def download(url, dest_dir, force=False):
 
 
 def unzip(path, dest_dir):
-    """Extract a zip into <dir>/extracted/, refusing unsafe member paths."""
+    """Extrait une archive zip dans <dossier>/extracted/."""
     if not zipfile.is_zipfile(path):
         return
     out = dest_dir / "extracted"
@@ -85,24 +84,25 @@ def unzip(path, dest_dir):
     with zipfile.ZipFile(path) as z:
         for m in z.namelist():
             p = Path(m)
+            # on refuse les chemins qui sortiraient du dossier
             if p.is_absolute() or ".." in p.parts:
-                print(f"  ! refused unsafe zip member: {m}")
+                print(f"  ! fichier refusé dans l'archive : {m}")
                 continue
             z.extract(m, out)
-    print(f"  > extracted into {out.relative_to(ROOT)}/")
+    print(f"  > extrait dans {out.relative_to(ROOT)}/")
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("name", help="short dataset slug, e.g. accidents-2023")
+    ap.add_argument("name", help="nom court du jeu, par exemple catnat-gaspar")
     ap.add_argument("urls", nargs="+")
     ap.add_argument("--unzip", action="store_true")
-    ap.add_argument("--force", action="store_true", help="re-download existing files")
+    ap.add_argument("--force", action="store_true", help="retélécharger les fichiers existants")
     a = ap.parse_args()
 
     slug = "".join(c for c in a.name if c.isalnum() or c in "-_")
     if not slug:
-        sys.exit("bad dataset name")
+        sys.exit("nom de jeu invalide")
     dest = RAW / slug
     dest.mkdir(parents=True, exist_ok=True)
     print(f"-> {dest}")
@@ -112,7 +112,7 @@ def main():
         try:
             path, meta = download(url, dest, force=a.force)
         except Exception as e:
-            print(f"  ! {url}\n    FAILED: {type(e).__name__}: {e}")
+            print(f"  ! {url}\n    ÉCHEC : {type(e).__name__} : {e}")
             continue
         if meta:
             metas.append(meta)
@@ -123,8 +123,7 @@ def main():
         mf = dest / "_provenance.json"
         old = json.loads(mf.read_text("utf-8")) if mf.exists() else []
         mf.write_text(json.dumps(old + metas, indent=2, ensure_ascii=False), "utf-8")
-        print(f"-> provenance written to {mf.relative_to(ROOT)}")
-    print("\nNext: python -I scripts/profile_dataset.py " + str(dest.relative_to(ROOT)).replace("\\", "/") + "/<file>")
+        print(f"-> provenance écrite dans {mf.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
