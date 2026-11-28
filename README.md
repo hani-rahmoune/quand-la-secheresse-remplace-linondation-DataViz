@@ -5,7 +5,7 @@
 Projet de data visualisation réalisé avec Tableau Public.
 **RAHMOUNE Hani · BELGACEM Ala**
 
-👉 **[Voir la narration interactive sur Tableau Public](https://public.tableau.com/app/profile/hani.rahmoune/viz/Quandlascheresseremplacelinondation/Histoire)** (accessible sans compte)
+**[Voir la narration sur Tableau Public](https://public.tableau.com/app/profile/hani.rahmoune/viz/Quandlascheresseremplacelinondation/Histoire)** (accessible sans compte)
 
 ![Narration](assets/0-histoire.png)
 
@@ -22,13 +22,13 @@ Dans les années 1980, on comptait près de **10 arrêtés inondation pour 1 arr
 
 ![Évolution](assets/1-evolution.png)
 
-### 2. L'Est bascule, l'Ouest résiste
-Depuis 2010, la sécheresse s'impose au centre et à l'est du pays. L'Ouest et le Nord restent marqués par les inondations.
+### 2. Une diagonale de la sécheresse
+Depuis 2010, la sécheresse domine du Nord-Est au Sud-Ouest. Les côtes, les montagnes et le Nord restent dominés par les inondations.
 
 ![Carte](assets/2-carte.png)
 
 ### 3. Un basculement en une génération
-En Bourgogne-Franche-Comté, la sécheresse est passée de **1 % à 68 %** des arrêtés. Même bascule en Auvergne-Rhône-Alpes (3 % → 58 %) et dans le Grand Est (1 % → 55 %). La Bretagne n'a presque pas bougé (0 % → 4 %).
+En Bourgogne-Franche-Comté, la sécheresse est passée de **1 % à 68 %** des arrêtés. Même bascule en Auvergne-Rhône-Alpes (3 % à 58 %) et dans le Grand Est (1 % à 55 %). La Bretagne n'a presque pas bougé (0 % à 4 %).
 
 ![Régions](assets/3-regions.png)
 
@@ -61,8 +61,8 @@ Nettoyage effectué (`scripts/build_catnat_tableau.py`) :
 ```
 assets/      captures des tableaux de bord (exportées depuis Tableau Public)
 tableau/     classeur Tableau (.twbx, données incluses)
-scripts/     pipeline Python : téléchargement, profilage, nettoyage, vérification
-notes/       description du jeu, schéma des colonnes, fiche de validation
+scripts/     scripts Python : téléchargement, profilage, nettoyage
+notes/       description du jeu et des colonnes
 data/raw/    provenance du jeu (URL, date, sha256), données non versionnées
 ```
 
@@ -79,10 +79,6 @@ python -I scripts/build_catnat_tableau.py
 
 # 3. vérifier que le jeu contient les 4 types de variables demandés
 python -I scripts/profile_dataset.py data/tableau/catnat_arretes.csv
-
-# 4. fiche de validation et preuve pandas
-python -I scripts/valider_jeu_de_donnees.py
-python -I scripts/preuve_pandas.py
 ```
 
 Le classeur `tableau/*.twbx` s'ouvre directement avec Tableau Public (Desktop), sans relancer les scripts.
