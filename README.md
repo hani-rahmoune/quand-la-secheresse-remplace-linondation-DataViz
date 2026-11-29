@@ -1,8 +1,8 @@
-# Quand la sécheresse remplace l'inondation
+# Quand la sécheresse rattrape l'inondation
 
 **40 ans d'arrêtés de catastrophe naturelle en France (1982-2024)**
 
-Projet de data visualisation réalisé avec Tableau Public.
+Projet de datavisualisation réalisé avec Tableau Public.
 **RAHMOUNE Hani · BELGACEM Ala**
 
 **[Voir la narration sur Tableau Public](https://public.tableau.com/app/profile/hani.rahmoune/viz/Quandlascheresseremplacelinondation/Histoire)** (accessible sans compte)
@@ -18,27 +18,27 @@ Quand une inondation ou une sécheresse frappe une commune, l'État publie un **
 ## Ce que montrent les données
 
 ### 1. La sécheresse rattrape les inondations
-Dans les années 1980, on comptait près de **10 arrêtés inondation pour 1 arrêté sécheresse**. Dans les années 2020, la sécheresse est passée devant. Le pic de 1999 correspond aux tempêtes Lothar et Martin : un seul événement, plus de 50 000 arrêtés.
+Les arrêtés sécheresse n'apparaissent qu'à la fin des années 1980. Entre 1989 et 1998, la sécheresse représentait **27 %** des arrêtés sécheresse et inondation. Entre 2020 et 2024, elle en représente **53 %**. Les inondations baissent un peu (environ 2 700 puis 1 950 arrêtés par an), mais c'est surtout la sécheresse qui augmente (environ 1 000 puis 2 200 par an). Le pic de 1999 correspond aux tempêtes Lothar et Martin : un seul événement, plus de 26 000 arrêtés inondation.
 
 ![Évolution](assets/1-evolution.png)
 
 ### 2. Une diagonale de la sécheresse
-Depuis 2010, la sécheresse domine du Nord-Est au Sud-Ouest. Les côtes, les montagnes et le Nord restent dominés par les inondations.
+Entre 2010 et 2024, la sécheresse domine sur une diagonale du Nord-Est au Sud-Ouest. Les côtes, les montagnes et le Nord sont dominés par les inondations. Les arrêtés sécheresse concernent surtout les maisons fissurées sur les sols argileux : la carte reflète donc aussi la géologie.
 
 ![Carte](assets/2-carte.png)
 
-### 3. Un basculement en une génération
-En Bourgogne-Franche-Comté, la sécheresse est passée de **1 % à 68 %** des arrêtés. Même bascule en Auvergne-Rhône-Alpes (3 % à 58 %) et dans le Grand Est (1 % à 55 %). La Bretagne n'a presque pas bougé (0 % à 4 %).
+### 3. Région par région
+Entre 1989-1998 et 2010-2024, la sécheresse devient majoritaire dans 4 régions : Bourgogne-Franche-Comté (**5 % à 68 %**), Auvergne-Rhône-Alpes (8 % à 58 %), Grand Est (3 % à 55 %) et Occitanie (32 % à 54 %). Elle recule en Centre-Val de Loire (82 % à 57 %) et en Île-de-France (57 % à 35 %). La Bretagne n'a presque pas bougé (0 % à 4 %).
 
 ![Régions](assets/3-regions.png)
 
 ### 4. Deux risques très différents
-Une inondation reconnue dure 3 jours en médiane. Une sécheresse couvre une saison entière (91 jours).
+Un arrêté inondation couvre 3 jours en médiane. Un arrêté sécheresse couvre en général un trimestre (91 jours), car la sécheresse est reconnue saison par saison.
 
 ![Durée](assets/4-duree.png)
 
 ### 5. Un délai trompeur
-Tous risques confondus, le délai avant l'arrêté passe de 34 à 276 jours. Pourtant, séparés par risque, les arrêtés sécheresse sont devenus **trois fois plus rapides** et ceux pour inondation restent stables. La moyenne monte seulement parce que les sécheresses, longues à évaluer, sont devenues majoritaires (paradoxe de Simpson).
+Tous risques confondus, le délai avant l'arrêté passe de 34 à 276 jours. Pourtant, séparés par risque, le délai des arrêtés sécheresse passe de **plus de 3 ans** (années 1990) à **environ 15 mois** (années 2010) et celui des inondations reste stable. Le délai global monte seulement parce que les sécheresses, longues à évaluer, sont devenues majoritaires (paradoxe de Simpson).
 
 ![Délai](assets/5-delai.png)
 
@@ -88,4 +88,4 @@ Le classeur `tableau/*.twbx` s'ouvre directement avec Tableau Public (Desktop), 
 - Les arrêtés mesurent une **reconnaissance officielle**, pas les dégâts réels.
 - Une ligne correspond à une commune, pas à un événement : la seule date du 25/12/1999 représente 22 % du fichier.
 - 86 % des épisodes de sécheresse commencent le premier jour d'un trimestre (enregistrement administratif), d'où l'absence d'analyse de saisonnalité.
-- L'année 2025, incomplète, est exclue des graphiques.
+- 1999 est exclue des comparaisons à cause des tempêtes. 2023 et 2024 sont incomplètes pour la sécheresse et 2025 est exclue.
